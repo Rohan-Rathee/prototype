@@ -11,6 +11,7 @@ var breaking_strength: float = 10
 
 var current_stress: float = 0.0
 var broken: bool = false
+var tag: String = ""
 
 func _init(a: StructuralPoint, b: StructuralPoint, beam_stiffness: float = 0.8) -> void:
 	point_a = a
