@@ -115,9 +115,10 @@ func create_terrain_visual() -> void:
 	var terrain_mesh := ArrayMesh.new()
 	terrain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
+	
 	var terrain_material := StandardMaterial3D.new()
-	terrain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	terrain_material.albedo_color = Color(0.24, 0.29, 0.20)
+	terrain_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	terrain_material.albedo_color = Color(0.38, 0.43, 0.29)
 	terrain_material.roughness = 1.0
 	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
@@ -128,6 +129,14 @@ func create_terrain_visual() -> void:
 	terrain_instance.mesh = terrain_mesh
 	terrain_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain_instance)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "TerrainSun"
+	sun.rotation_degrees = Vector3(20.0, 0.0, 0.0)
+	sun.light_energy = 1.3
+	sun.shadow_enabled = true
+	add_child(sun)
+
 
 
 func reset_prototype() -> void:

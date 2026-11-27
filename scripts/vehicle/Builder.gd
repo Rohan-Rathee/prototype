@@ -40,6 +40,7 @@ static func build(solver: PhysicsSolver, origin: Vector3) -> Dictionary:
 		Vector3(HALF_WHEELBASE, -0.12, -HALF_TRACK),
 		Vector3(HALF_WHEELBASE, -0.12, HALF_TRACK)
 	]
+	
 	var sus_mount_points: Array[StructuralPoint] = [chassis[4], chassis[5], chassis[6], chassis[7]]
 	var beam_mount_points: Array[StructuralPoint] = [chassis[0], chassis[1], chassis[2], chassis[3]]
 
@@ -50,6 +51,13 @@ static func build(solver: PhysicsSolver, origin: Vector3) -> Dictionary:
 		solver.add_spring(sus_mount_points[i], hub)
 		solver.add_beam(beam_mount_points[i], hub)
 		rings[wheel_name + "_ring"] = _build_wheel(solver, hub)
+
+	solver.add_beam(hubs["rear_left_hub"], hubs["rear_right_hub"])
+	solver.add_beam(hubs["front_left_hub"], hubs["front_right_hub"])
+	solver.add_beam(hubs["rear_left_hub"], beam_mount_points[1])
+	solver.add_beam(hubs["front_left_hub"], beam_mount_points[3])
+	solver.add_beam(hubs["rear_right_hub"], beam_mount_points[0])
+	solver.add_beam(hubs["front_right_hub"], beam_mount_points[2])
 
 	return {
 		"body": chassis[0],
