@@ -13,7 +13,7 @@ var damping: float
 var min_length: float
 var max_length: float
 
-func _init(a: StructuralPoint, b: StructuralPoint, spring_stiffness: float = 0.8, spring_damping: float = 0.1) -> void:
+func _init(a: StructuralPoint, b: StructuralPoint, spring_stiffness: float = 350.0, spring_damping: float = 1.4) -> void:
 	self.a = a
 	self.b = b
 	self.rest_length = a.position.distance_to(b.position)
