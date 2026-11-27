@@ -14,9 +14,15 @@ extends Node3D
 
 @export_group("Live tuning")
 @export var suspension_stiffness: float = 350.0
-@export var suspension_damping: float = 25.0
+@export var suspension_damping_ratio: float = 1.4
 @export_range(0.0, 1.0) var tyre_hardness: float = 0.6
 
+@export_group("Terrain")
+@export var terrain_seed: int = 42
+@export var terrain_spacing: float = 0.5
+@export var terrain_amplitude: float = 0.2
+
+var terrain_heights: PackedFloat32Array = []
 var points: Array[StructuralPoint] = []
 var beams: Array[StructuralBeam] = []
 var springs: Array[SuspensionSpring] = []
@@ -47,7 +53,7 @@ func _ready() -> void:
 	hud.position = Vector2(16, 12)
 	layer.add_child(hud)
 	add_child(layer)
-
+	generate_terrain()
 	reset_prototype()
 
 func reset_prototype() -> void:
@@ -61,28 +67,57 @@ func add_point(pos: Vector3, mass: float = 1.0, fixed: bool = false) -> Structur
 	points.append(point)
 	return point
 
-func add_beam(a: StructuralPoint, b: StructuralPoint, stiffness: float = 0.8) -> StructuralBeam:
-	var beam := StructuralBeam.new(a, b, stiffness)
+func add_beam(a: StructuralPoint, b: StructuralPoint, compliance: float = 0.0) -> StructuralBeam:
+	var beam := StructuralBeam.new(a, b, compliance)
 	beams.append(beam)
 	return beam
 
 func add_spring(a: StructuralPoint, b: StructuralPoint) -> SuspensionSpring:
-	var spring := SuspensionSpring.new(a, b, suspension_stiffness, suspension_damping)
+	var spring := SuspensionSpring.new(a, b, suspension_stiffness, suspension_damping_ratio)
 	springs.append(spring)
 	return spring
 
+func generate_terrain() -> void:
+	terrain_heights.clear()
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = terrain_seed
+
+	for i in range(2000):
+		terrain_heights.append(rng.randf_range(-terrain_amplitude, terrain_amplitude))
+
 func terrain_height(x: float) -> float:
-	var ramp := clampf((x - 6.0) / 6.0, 0.0, 1.0)
-	return sin((x - 6.0) * 0.5) * 0.8 * ramp
+	var t:= maxf(x-6.0, 0.0) / terrain_spacing
+	var index := floori(t)
+	var fraction := t - index
+
+	if index < 0:
+		return 0.0
+	if index + 1 >= terrain_heights.size():
+		return 0
+	
+	fraction = fraction * fraction * (3.0 - 2.0 * fraction) # smooth
+
+	var height := lerpf(
+		terrain_heights[index],
+		terrain_heights[index + 1],
+		fraction
+	)
+
+	return height * smoothstep(0.0, 3.0, x-6.0)
 
 func terrain_normal(x: float) -> Vector3:
 	var e := 0.01
 	var slope := (terrain_height(x + e) - terrain_height(x - e)) / (2.0 * e)
 	return Vector3(-slope, 1.0, 0.0).normalized()
 
-# Soft tyres grip more but are squashier; hard tyres are the opposite.
+# alt implementation to fix tyre stiffness
+func tyre_stiffness() -> float:
+	return 250.0 * pow(32.0, tyre_hardness)
+
 func tyre_friction() -> float:
 	return lerpf(0.65, 0.3, tyre_hardness)
+
 
 func _process(_delta: float) -> void:
 	if prototype.is_empty():
@@ -99,8 +134,10 @@ func _physics_process(delta: float) -> void:
 
 	# Live tuning while driving
 	var k := float(Input.is_physical_key_pressed(KEY_Q)) - float(Input.is_physical_key_pressed(KEY_A))
+
+	suspension_stiffness *= pow(10.0, k * 1.5 * delta)
+	suspension_stiffness = clampf(suspension_stiffness, 100.0, 10000.0)
 	var h := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-	suspension_stiffness = clampf(suspension_stiffness + k * 200.0 * delta, 100.0, 1200.0)
 	tyre_hardness = clampf(tyre_hardness + h * 0.5 * delta, 0.0, 1.0)
 	apply_tuning()
 
@@ -109,11 +146,11 @@ func _physics_process(delta: float) -> void:
 func apply_tuning() -> void:
 	for spring in springs:
 		spring.stiffness = suspension_stiffness
-		spring.damping = suspension_damping
-	var wall_stiffness := lerpf(0.15, 0.9, tyre_hardness)
+		spring.damping = suspension_damping_ratio
+	var tyre_compliance := 1.0 / tyre_stiffness()
 	for beam in beams:
-		if beam.tag == "tyre_wall":
-			beam.stiffness = wall_stiffness
+		if beam.tag == "tyre_wall" or beam.tag == "tyre_spoke":
+			beam.compliance = tyre_compliance
 
 func apply_drive(delta: float) -> void:
 	if prototype.is_empty():
@@ -153,9 +190,12 @@ func simulate(delta: float) -> void:
 	apply_drive(delta)
 	apply_springs(delta)
 
+	for beam in beams:
+		beam.lambda = 0.0
+
 	for iteration in range(solver_iterations):
 		for beam in beams:
-			beam.solve()
+			beam.solve(delta)
 		for spring in springs:
 			spring.solve_limits()
 		for point in points:
@@ -189,7 +229,7 @@ func update_debug_mesh() -> void:
 	var cx := 0.0
 	if not prototype.is_empty():
 		cx = (prototype["body"] as StructuralPoint).position.x
-	var step := 0.5
+	var step := 0.05
 	var x := floorf((cx - 20.0) / step) * step
 	while x < cx + 30.0:
 		_line(Vector3(x, terrain_height(x), 0.0), Vector3(x + step, terrain_height(x + step), 0.0), Color(0.6, 0.6, 0.6))
