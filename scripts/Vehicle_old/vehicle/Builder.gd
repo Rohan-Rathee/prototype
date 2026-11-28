@@ -29,7 +29,7 @@ static func build(solver: PhysicsSolver, origin: Vector3) -> Dictionary:
 		solver.add_beam(chassis[pair[0]], chassis[pair[1]])
 
 	solver.add_beam(chassis[0], chassis[7])
-	solver.add_beam(chassis[1], chassis[6])
+	solver.add_beam(chassis[1], chassis[6]) 
 
 	var hubs: Dictionary = {}
 	var rings: Dictionary = {}
