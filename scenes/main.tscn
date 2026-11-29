@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://l44so8biq3ob"]
 
-[ext_resource type="Script" uid="uid://cclberiy0801f" path="res://scripts/Vehicle_old/physics/PhysicsSolver.gd" id="1_o5qli"]
+[ext_resource type="Script" uid="uid://dhtev2y70umda" path="res://scripts/PhysicsWorld.gd" id="1_o5qli"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_nwdbj"]
 
