@@ -20,6 +20,7 @@ func _init(p_id: StringName, p_node_a: StringName, p_node_b: StringName, a_posit
 	beam_material = p_material
 	welded = p_welded
 	length = beam_length
+	min_inertia = 1.0
 
 	add_cylinder(Transform3D.IDENTITY, p_material.radius, beam_length, p_material.color)
 

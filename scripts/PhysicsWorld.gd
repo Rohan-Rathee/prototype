@@ -1,7 +1,7 @@
 class_name PhysicsWorld
 extends Node3D
 
-@export var spawn_position: Vector3 = Vector3(0.0, 1.8, 0.0)
+@export var spawn_position: Vector3 = Vector3(0.0, 1.3, 0.0)
 
 var vehicle: Dictionary = {} 
 #the actual vehile part and position list that makes the vehile
@@ -20,8 +20,7 @@ func _ready() -> void:
 
 	var blueprint := _create_test_vehicle()
 	vehicle = VehicleBuilder.build(self, blueprint)
-	chassis = vehicle["bodies"][&"chassis"]
-
+	chassis = vehicle["bodies"][BuggyChassis.FOLLOW_BEAM]
 	beam_monitor = BeamMonitor.new()
 	beam_monitor.name = "BeamMonitor"
 	add_child(beam_monitor)
@@ -65,80 +64,48 @@ func _setup_environment() -> void: #lights to help make out the terrain
 	world_environment.environment = environment
 	add_child(world_environment)
 
-func _create_test_vehicle() -> VehicleBlueprint: #plugs in to blueprint to build the vehicle
-	var blueprint = VehicleBlueprint.new()
-	
 
-	var chassis_model := RigidBodyModel.new(&"chassis", 520.0, Transform3D(Basis.IDENTITY, spawn_position))
-	chassis_model.add_box(Vector3(0.0, 0.0, 0.0), Vector3(2.8, 0.35, 1.45), Color(0.22, 0.27, 0.34))
-	chassis_model.add_box(Vector3(0.0, 0.38, 0.0), Vector3(1.25, 0.55, 1.25), Color(0.32, 0.38, 0.46))
-	blueprint.add_body(chassis_model)
+func _create_test_vehicle() -> VehicleBlueprint:
+	var blueprint := VehicleBlueprint.new()
+	BuggyChassis.build(blueprint, spawn_position)
 
-	var wheel_specs := [
-		[&"wheel_fl", Vector3(1.05, -0.32, -0.88)],
-		[&"wheel_fr", Vector3(1.05, -0.32, 0.88)],
-		[&"wheel_rl", Vector3(-1.05, -0.32, -0.88)],
-		[&"wheel_rr", Vector3(-1.05, -0.32, 0.88)]
-	]
-
-	for spec in wheel_specs:
-		var wheel_id: StringName = spec[0]
-		var local_position: Vector3 = spec[1]
-		var wheel_origin:= Transform3D(Basis.IDENTITY, spawn_position + local_position + Vector3(0.0, -0.18, 0.0))
-		var wheel_model := RigidBodyModel.new(wheel_id, 18.0, wheel_origin)
-
-		var cylinder_offset: Transform3D = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
-		wheel_model.add_cylinder(cylinder_offset, 0.43, 0.24, Color(0.055, 0.06, 0.065))
-		blueprint.add_body(wheel_model)
-
-		var anchor := spawn_position + local_position
-		var suspension := SuspensionModel.new(StringName("suspension_" + String(wheel_id)), &"chassis", wheel_id, anchor)
-		suspension.travel_compression = 0.25
-		suspension.travel_droop = 0.18
-		suspension.spring_stiffness = 18000.0
-		suspension.spring_damping = 2200.0
-		blueprint.add_joint(suspension)
-
-		_add_test_beams(blueprint)
+	for mount in BuggyChassis.WHEEL_MOUNTS:
+		_add_wheel(blueprint, mount[0], mount[1], mount[2])
 	return blueprint
 
-func _add_test_beams(blueprint: VehicleBlueprint) -> void:
-	var cage_material := BeamMaterial.aluminium()
-	var tail_material := BeamMaterial.wood()
+func _add_wheel(blueprint: VehicleBlueprint, wheel_id: StringName, frame_node: StringName, frame_beam: StringName) -> void:
+	var mount_position: Vector3 = blueprint.nodes[frame_node]
+	var side := signf(mount_position.z - spawn_position.z)
+	var wheel_position := mount_position + Vector3(0.0, 0.0, side * 0.26)
 
-	# Roll cage: welded beams, so it becomes part of the chassis rigid body.
-	var cage_base_y := 0.18
-	var cage_top_y := 1.0
-	for corner in [[&"fl", 0.5, -0.6], [&"fr", 0.5, 0.6], [&"rl", -0.5, -0.6], [&"rr", -0.5, 0.6]]:
-		var corner_id: StringName = corner[0]
-		blueprint.add_node(StringName("cage_base_%s" % corner_id), spawn_position + Vector3(corner[1], cage_base_y, corner[2]))
-		blueprint.add_node(StringName("cage_top_%s" % corner_id), spawn_position + Vector3(corner[1], cage_top_y, corner[2]))
-		blueprint.attach(StringName("cage_base_%s" % corner_id), &"chassis")
-		blueprint.add_beam(StringName("cage_post_%s" % corner_id), StringName("cage_base_%s" % corner_id), StringName("cage_top_%s" % corner_id), cage_material, true)
+	var hub_id := StringName("hub_" + String(wheel_id))
+	var hub_material := BeamMaterial.new(&"hub", 7850.0, 0.035, 0.15, Color(0.45, 0.47, 0.5))
+	var hub := BeamModel.new(hub_id, frame_node, &"", mount_position, wheel_position, hub_material, false)
+	blueprint.add_body(hub)
+	blueprint.beams.append(hub)
 
-	blueprint.add_beam(&"cage_roof_front", &"cage_top_fl", &"cage_top_fr", cage_material, true)
-	blueprint.add_beam(&"cage_roof_rear", &"cage_top_rl", &"cage_top_rr", cage_material, true)
-	blueprint.add_beam(&"cage_roof_left", &"cage_top_rl", &"cage_top_fl", cage_material, true)
-	blueprint.add_beam(&"cage_roof_right", &"cage_top_rr", &"cage_top_fr", cage_material, true)
-	blueprint.add_beam(&"cage_brace_left", &"cage_base_rl", &"cage_top_fl", cage_material, true)
-	blueprint.add_beam(&"cage_brace_right", &"cage_base_rr", &"cage_top_fr", cage_material, true)
+	var wheel_model := RigidBodyModel.new(wheel_id, 18.0, Transform3D(Basis.IDENTITY, wheel_position))
+	var cylinder_offset := Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
+	wheel_model.add_cylinder(cylinder_offset, 0.43, 0.24, Color(0.055, 0.06, 0.065))
+	blueprint.add_body(wheel_model)
 
-	# Tail: three wooden beams chained with ball joints. These are separate rigid bodies that
-	# swing freely, tint red as they are strained, and snap off if pulled too far.
-	blueprint.add_node(&"tail_mount", spawn_position + Vector3(-1.4, 0.0, 0.0))
-	blueprint.add_node(&"tail_1", spawn_position + Vector3(-1.7, 0.0, 0.0))
-	blueprint.add_node(&"tail_2", spawn_position + Vector3(-2.0, 0.0, 0.0))
-	blueprint.add_node(&"tail_3", spawn_position + Vector3(-2.3, 0.0, 0.0))
-	blueprint.attach(&"tail_mount", &"chassis")
-	blueprint.add_beam(&"tail_beam_1", &"tail_mount", &"tail_1", tail_material)
-	blueprint.add_beam(&"tail_beam_2", &"tail_1", &"tail_2", tail_material)
-	blueprint.add_beam(&"tail_beam_3", &"tail_2", &"tail_3", tail_material)
+	var suspension := SuspensionModel.new(StringName("suspension_" + String(wheel_id)), frame_beam, hub_id, mount_position)
+	suspension.travel_compression = 0.25
+	suspension.travel_droop = 0.18
+	suspension.spring_stiffness = 18000.0
+	suspension.spring_damping = 2200.0
+	suspension.lock_spin = true
+	blueprint.add_joint(suspension)
+
+	var hinge := JointModel.new(StringName("hinge_" + String(wheel_id)), hub_id, wheel_id, wheel_position, JointModel.JointType.HINGE)
+	hinge.axis = Vector3.BACK
+	blueprint.add_joint(hinge)
 
 func _setup_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
 	camera.current = true
-	camera.position = spawn_position + Vector3(5.5, 3.8, 7.0)
+	camera.position = spawn_position + Vector3(10, 3, -6)
 	add_child(camera)
 	camera.look_at(spawn_position, Vector3.UP)
 
@@ -153,7 +120,7 @@ func _setup_hud() -> void:
 func _process(delta: float) -> void:
 	if chassis == null or not is_instance_valid(chassis):
 		return
-	var target := chassis.global_position + Vector3(5.5, 3.8, 7.0)
+	var target := chassis.global_position + Vector3(-6.0, 5.0, 5.0)
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
 	camera.look_at(chassis.global_position, Vector3.UP)
 

@@ -3,7 +3,8 @@ extends Node
 
 signal beam_broke(joint_name: String)
 
-const STRESS_TINT_GAIN := 1.5  
+const STRESS_TINT_GAIN := 1.5
+
 var joints: Array[Joint3D] = []
 var broken_count: int = 0
 var worst_stress: float = 0.0
@@ -29,17 +30,21 @@ func _physics_process(_delta: float) -> void:
 		var body_a := joint.get_meta(&"body_a") as RigidBody3D
 		var body_b := joint.get_meta(&"body_b") as RigidBody3D
 		if not is_instance_valid(body_a) or not is_instance_valid(body_b):
+			joints.erase(joint)
 			continue
 
-		var point_a := body_a.to_global(joint.get_meta(&"local_a") as Vector3)
-		var point_b := body_b.to_global(joint.get_meta(&"local_b") as Vector3)
-		var stress := point_a.distance_to(point_b) / maxf(float(joint.get_meta(&"break_distance")), 0.0001)
+		var local_a: Vector3 = joint.get_meta(&"local_a")
+		var local_b: Vector3 = joint.get_meta(&"local_b")
+		var point_a := body_a.to_global(local_a)
+		var point_b := body_b.to_global(local_b)
+		var limit := maxf(float(joint.get_meta(&"break_distance")), 0.0001)
+		var damage := point_a.distance_to(point_b) / limit
 
-		worst_stress = maxf(worst_stress, stress)
-		body_stress[body_a] = maxf(body_stress.get(body_a, 0.0), stress)
-		body_stress[body_b] = maxf(body_stress.get(body_b, 0.0), stress)
+		worst_stress = maxf(worst_stress, damage)
+		body_stress[body_a] = maxf(body_stress.get(body_a, 0.0), damage)
+		body_stress[body_b] = maxf(body_stress.get(body_b, 0.0), damage)
 
-		if stress >= 1.0:
+		if damage >= 1.0:
 			broken_count += 1
 			beam_broke.emit(joint.name)
 			joints.erase(joint)
@@ -51,8 +56,13 @@ func _tint_bodies(body_stress: Dictionary) -> void:
 	for body in body_stress:
 		if not is_instance_valid(body) or not body.has_meta(&"part_meshes"):
 			continue
+
 		var amount := clampf(float(body_stress[body]) * STRESS_TINT_GAIN, 0.0, 1.0)
 		for mesh in body.get_meta(&"part_meshes"):
-			var material := (mesh as MeshInstance3D).material_override as StandardMaterial3D
+			var mesh_instance := mesh as MeshInstance3D
+			if mesh_instance == null:
+				continue
+			var material := mesh_instance.material_override as StandardMaterial3D
 			if material != null:
-				material.albedo_color = (mesh as MeshInstance3D).get_meta(&"base_color").lerp(Color.RED, amount)
+				var base_color: Color = mesh_instance.get_meta(&"base_color")
+				material.albedo_color = base_color.lerp(Color.RED, amount)
