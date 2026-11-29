@@ -2,6 +2,7 @@ class_name VehicleBuilder
 extends RefCounted
 
 static func build(parent: Node3D, blueprint: VehicleBlueprint) -> Dictionary:
+	blueprint.resolve_nodes()
 	var parent_of: Dictionary = {}
 	var model_by_id: Dictionary = {}
 	
@@ -58,8 +59,8 @@ static func build(parent: Node3D, blueprint: VehicleBlueprint) -> Dictionary:
 		if joint != null:
 			created_joints.append(joint)
 
-	return {"bodies": bodies, "joints": created_joints}
-
+	return {"bodies": bodies, "joints": created_joints, "beams": blueprint.beams}
+	
 #finds the tree root(current becomes parent of itself)
 static func _find(parent_of: Dictionary, item: StringName) -> StringName:
 	var current: StringName = item

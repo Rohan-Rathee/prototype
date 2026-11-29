@@ -11,6 +11,7 @@ var camera: Camera3D
 var hud: Label
 var chassis: RigidBody3D
 var wheels: Array[RigidBody3D] = []
+var beam_monitor: BeamMonitor
 
 func _ready() -> void:
 	_setup_environment()
@@ -20,6 +21,11 @@ func _ready() -> void:
 	var blueprint := _create_test_vehicle()
 	vehicle = VehicleBuilder.build(self, blueprint)
 	chassis = vehicle["bodies"][&"chassis"]
+
+	beam_monitor = BeamMonitor.new()
+	beam_monitor.name = "BeamMonitor"
+	add_child(beam_monitor)
+	beam_monitor.setup(vehicle["joints"])
 
 	controller = VehicleController.new()
 	controller.name = "VehicleController"
@@ -51,7 +57,6 @@ func _setup_environment() -> void: #lights to help make out the terrain
 
 	var sky := Sky.new()
 	sky.sky_material = sky_material
-
 	var world_environment := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -94,7 +99,40 @@ func _create_test_vehicle() -> VehicleBlueprint: #plugs in to blueprint to build
 		suspension.spring_damping = 2200.0
 		blueprint.add_joint(suspension)
 
+		_add_test_beams(blueprint)
 	return blueprint
+
+func _add_test_beams(blueprint: VehicleBlueprint) -> void:
+	var cage_material := BeamMaterial.aluminium()
+	var tail_material := BeamMaterial.wood()
+
+	# Roll cage: welded beams, so it becomes part of the chassis rigid body.
+	var cage_base_y := 0.18
+	var cage_top_y := 1.0
+	for corner in [[&"fl", 0.5, -0.6], [&"fr", 0.5, 0.6], [&"rl", -0.5, -0.6], [&"rr", -0.5, 0.6]]:
+		var corner_id: StringName = corner[0]
+		blueprint.add_node(StringName("cage_base_%s" % corner_id), spawn_position + Vector3(corner[1], cage_base_y, corner[2]))
+		blueprint.add_node(StringName("cage_top_%s" % corner_id), spawn_position + Vector3(corner[1], cage_top_y, corner[2]))
+		blueprint.attach(StringName("cage_base_%s" % corner_id), &"chassis")
+		blueprint.add_beam(StringName("cage_post_%s" % corner_id), StringName("cage_base_%s" % corner_id), StringName("cage_top_%s" % corner_id), cage_material, true)
+
+	blueprint.add_beam(&"cage_roof_front", &"cage_top_fl", &"cage_top_fr", cage_material, true)
+	blueprint.add_beam(&"cage_roof_rear", &"cage_top_rl", &"cage_top_rr", cage_material, true)
+	blueprint.add_beam(&"cage_roof_left", &"cage_top_rl", &"cage_top_fl", cage_material, true)
+	blueprint.add_beam(&"cage_roof_right", &"cage_top_rr", &"cage_top_fr", cage_material, true)
+	blueprint.add_beam(&"cage_brace_left", &"cage_base_rl", &"cage_top_fl", cage_material, true)
+	blueprint.add_beam(&"cage_brace_right", &"cage_base_rr", &"cage_top_fr", cage_material, true)
+
+	# Tail: three wooden beams chained with ball joints. These are separate rigid bodies that
+	# swing freely, tint red as they are strained, and snap off if pulled too far.
+	blueprint.add_node(&"tail_mount", spawn_position + Vector3(-1.4, 0.0, 0.0))
+	blueprint.add_node(&"tail_1", spawn_position + Vector3(-1.7, 0.0, 0.0))
+	blueprint.add_node(&"tail_2", spawn_position + Vector3(-2.0, 0.0, 0.0))
+	blueprint.add_node(&"tail_3", spawn_position + Vector3(-2.3, 0.0, 0.0))
+	blueprint.attach(&"tail_mount", &"chassis")
+	blueprint.add_beam(&"tail_beam_1", &"tail_mount", &"tail_1", tail_material)
+	blueprint.add_beam(&"tail_beam_2", &"tail_1", &"tail_2", tail_material)
+	blueprint.add_beam(&"tail_beam_3", &"tail_2", &"tail_3", tail_material)
 
 func _setup_camera() -> void:
 	camera = Camera3D.new()
@@ -119,8 +157,15 @@ func _process(delta: float) -> void:
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
 	camera.look_at(chassis.global_position, Vector3.UP)
 
-	hud.text = "FPS: %d\nRigid bodies: %d   Joints: %d\nW/S: throttle   Space: brake" % [
+	var unique_bodies: Dictionary = {}
+	for body in vehicle["bodies"].values():
+		unique_bodies[body] = true
+
+	hud.text = "FPS: %d\nRigid bodies: %d   Joints: %d\nBeams: %d   Broken: %d   Worst stress: %d%%\nW/S: throttle   Space: brake" % [
 		Engine.get_frames_per_second(),
-		4 + 1,
-		vehicle.get("joints", []).size()
+		unique_bodies.size(),
+		vehicle.get("joints", []).size(),
+		vehicle["beams"].size(),
+		beam_monitor.broken_count,
+		roundi(beam_monitor.worst_stress * 100.0)
 	]

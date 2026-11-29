@@ -34,9 +34,12 @@ func instantiate(parent: Node, body_name: String, world_transform: Transform3D, 
 	body.mass = maxf(mass,0.01)
 	body.transform = world_transform
 	body.can_sleep = false
+	body.collision_layer = 2
+	body.collision_mask = 1
 	parent.add_child(body)
 
 	var source_parts := merged_parts if not merged_parts.is_empty() else parts
+	var part_meshes: Array[MeshInstance3D] = []
 	for part in source_parts:
 		var part_transform: Transform3D = part["offset"]
 		var collision:= CollisionShape3D.new()
@@ -67,7 +70,9 @@ func instantiate(parent: Node, body_name: String, world_transform: Transform3D, 
 			mesh_instance.mesh = mesh
 
 		mesh_instance.material_override = material
+		mesh_instance.set_meta(&"base_color", part["color"])
+		part_meshes.append(mesh_instance)
 		body.add_child(collision)
 		body.add_child(mesh_instance)
-		
+		body.set_meta(&"part_meshes", part_meshes)
 	return body

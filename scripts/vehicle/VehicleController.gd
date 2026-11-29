@@ -25,8 +25,8 @@ func _physics_process(delta: float) -> void:
 		if braking:
 			_apply_brakes(wheel, axle_axis, spin, delta)
 		elif absf(throttle) > 0.01:
-			wheel.apply_torque(axle_axis * throttle * drive_torque)
-
+			wheel.apply_torque(-axle_axis * throttle * drive_torque)
+			
 	for wheel in steerable_wheels:
 	
         #placeholder for eventual steering

@@ -10,6 +10,7 @@ var anchor: Vector3
 var axis: Vector3 = Vector3.FORWARD
 var joint_type: JointType = JointType.HINGE
 var collision_disabled: bool = true
+var break_distance: float = INF  
 
 func _init(p_id: StringName, p_body_a: StringName, p_body_b: StringName, p_anchor: Vector3, p_type: JointType = JointType.HINGE) -> void:
 	id = p_id
@@ -43,6 +44,12 @@ func instantiate(parents: Node, bodies: Dictionary) -> Joint3D:
 	joint.node_a = joint.get_path_to(body_a)
 	joint.node_b = joint.get_path_to(body_b)
 	joint.exclude_nodes_from_collision = collision_disabled
+
+	joint.set_meta(&"body_a", body_a)
+	joint.set_meta(&"body_b", body_b)
+	joint.set_meta(&"local_a", body_a.to_local(anchor))
+	joint.set_meta(&"local_b", body_b.to_local(anchor))
+	joint.set_meta(&"break_distance", break_distance)
 	return joint
 	
 func _basis_with_y_axis(direction: Vector3) -> Basis:
