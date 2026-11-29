@@ -20,6 +20,9 @@ basically polybridge but you are the car
 7. Stress-based beam colouring, transitioning from green to red.
 8. Vehicle reset functionality.
 
+## How to run
+download and run the exe and it should do the rest in windows
+
 ## Controls
 
 W / S to accelerate and reverse.
