@@ -2,20 +2,5 @@
 
 [ext_resource type="Script" uid="uid://dhtev2y70umda" path="res://scripts/PhysicsWorld.gd" id="1_o5qli"]
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_nwdbj"]
-
-[node name="Main" type="Node3D" unique_id=319137404]
+[node name="Node3D" type="Node3D" unique_id=41521994]
 script = ExtResource("1_o5qli")
-
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1965998553]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2, 10)
-current = true
-fov = 37.849285
-
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1731773455]
-transform = Transform3D(0.8660254, 0.35355338, -0.35355338, 0, 0.70710677, 0.70710677, 0.5, -0.6123724, 0.6123724, 0, 0, 0)
-
-[node name="Ground" type="MeshInstance3D" parent="." unique_id=443631523]
-transform = Transform3D(20, 0, 0, 0, 20, 0, 0, 0, 20, 0, 0, -0.006394446)
-visible = false
-mesh = SubResource("PlaneMesh_nwdbj")

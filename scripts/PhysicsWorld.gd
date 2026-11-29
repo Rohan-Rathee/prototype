@@ -37,15 +37,25 @@ func _ready() -> void:
 	_setup_hud()
 
 func _setup_environment() -> void: #lights to help make out the terrain
-	var sun:= DirectionalLight3D.new()
+	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -30, 0.0)
 	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	add_child(sun)
 
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.22, 0.46, 0.85)
+	sky_material.sky_horizon_color = Color(0.66, 0.80, 0.94)
+	sky_material.ground_horizon_color = Color(0.66, 0.80, 0.94)
+	sky_material.ground_bottom_color = Color(0.28, 0.32, 0.34)
+
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+
 	var world_environment := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -68,11 +78,11 @@ func _create_test_vehicle() -> VehicleBlueprint: #plugs in to blueprint to build
 
 	for spec in wheel_specs:
 		var wheel_id: StringName = spec[0]
-		var local_position: Vector3 = spec1[1]
+		var local_position: Vector3 = spec[1]
 		var wheel_origin:= Transform3D(Basis.IDENTITY, spawn_position + local_position + Vector3(0.0, -0.18, 0.0))
 		var wheel_model := RigidBodyModel.new(wheel_id, 18.0, wheel_origin)
 
-		var cylinder_offset := Transform3d(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
+		var cylinder_offset: Transform3D = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
 		wheel_model.add_cylinder(cylinder_offset, 0.43, 0.24, Color(0.055, 0.06, 0.065))
 		blueprint.add_body(wheel_model)
 
@@ -87,7 +97,7 @@ func _create_test_vehicle() -> VehicleBlueprint: #plugs in to blueprint to build
 	return blueprint
 
 func _setup_camera() -> void:
-	camera = Camera3d.new()
+	camera = Camera3D.new()
 	camera.name = "Camera3D"
 	camera.current = true
 	camera.position = spawn_position + Vector3(5.5, 3.8, 7.0)
