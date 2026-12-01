@@ -31,20 +31,22 @@ func instantiate(parent: Node, bodies: Dictionary) -> Joint3D:
 	joint.node_b = joint.get_path_to(wheel)
 	joint.exclude_nodes_from_collision = true
 
-	_lock_linear_axis(joint, "x")
-	_lock_linear_axis(joint, "z")
+	_lock_linear_axis(joint, "x") # x translation
+	_lock_linear_axis(joint, "z") # z translation
 
+	#y translation and limits
 	joint.set("linear_limit_y/enabled", true)
 	joint.set("linear_limit_y/lower_distance", -travel_compression)
 	joint.set("linear_limit_y/upper_distance", travel_droop)
 
-	_lock_angular_axis(joint, "x")
+	_lock_angular_axis(joint, "x") #rotation
 	_lock_angular_axis(joint, "y")
 	if lock_spin:
 		_lock_angular_axis(joint, "z")
 	else:
 		joint.set("angular_limit_z/enabled", false)
 
+	# y spring properties
 	joint.set("linear_spring_y/enabled", true)
 	joint.set("linear_spring_y/stiffness", spring_stiffness)
 	joint.set("linear_spring_y/damping", spring_damping)

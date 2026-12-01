@@ -6,10 +6,10 @@ const RAIL_Y := -0.32
 const FOLLOW_BEAM := &"x_r2"          
 
 const WHEEL_MOUNTS := [
-	[&"wheel_fl", &"r1_l", &"r1_r2_l"],
-	[&"wheel_fr", &"r1_r", &"r1_r2_r"],
-	[&"wheel_rl", &"r4_l", &"r3_r4_l"],
-	[&"wheel_rr", &"r4_r", &"r3_r4_r"],
+	[&"wheel_fl", &"wishbone_bfl_tip", &"wishbone_tfl_tip"],
+	[&"wheel_fr", &"wishbone_bfr_tip", &"wishbone_tfr_tip"],
+	[&"wheel_rl", &"wishbone_brl_tip", &"wishbone_trl_tip"],
+	[&"wheel_rr", &"wishbone_brr_tip", &"wishbone_trr_tip"],
 ]
 
 static func build(bp: VehicleBlueprint, origin: Vector3) -> void:
@@ -73,6 +73,20 @@ static func build(bp: VehicleBlueprint, origin: Vector3) -> void:
 	_cross(bp, &"t1", body)
 	_cross(bp, &"t2", body)
 
+	_add_wishbone(bp, &"wishbone_bfr", &"r1_r", &"r2_r", 0.5)
+	_add_wishbone(bp, &"wishbone_bfl", &"r1_l", &"r2_l", -0.5)
+	_add_wishbone(bp, &"wishbone_brr", &"r3_r", &"r4_r", 0.5)
+	_add_wishbone(bp, &"wishbone_brl", &"r3_l", &"r4_l", -0.5)
+
+	_add_wishbone(bp, &"wishbone_tfr", &"h1_r", &"h2_r", 0.5)
+	_add_wishbone(bp, &"wishbone_tfl", &"h1_l", &"h2_l", -0.5)
+	_add_wishbone(bp, &"wishbone_trr", &"t1_r", &"m_r", 0.5)
+	_add_wishbone(bp, &"wishbone_trl", &"t1_l", &"m_l", -0.5)
+
+	bp.add_beam(&"wishbone_fr", &"wishbone_bfr_tip", &"wishbone_tfr_tip", frame, false)
+	bp.add_beam(&"wishbone_fl", &"wishbone_bfl_tip", &"wishbone_tfl_tip", frame, false)
+	bp.add_beam(&"wishbone_rr", &"wishbone_brr_tip", &"wishbone_trr_tip", frame, false)
+	bp.add_beam(&"wishbone_rl", &"wishbone_brl_tip", &"wishbone_trl_tip", frame, false)
 
 static func _mat(id: StringName, radius: float, color: Color) -> BeamMaterial:
 	return BeamMaterial.new(id, 2700.0, radius, 0.05, color)
@@ -93,3 +107,22 @@ static func _cross(bp: VehicleBlueprint, n: StringName, mat: BeamMaterial) -> vo
 
 static func _link(bp: VehicleBlueprint, id: StringName, a: StringName, b: StringName, mat: BeamMaterial) -> void:
 	bp.add_beam(id, a, b, mat, true)
+	
+static func _add_wishbone(bp: VehicleBlueprint, id: StringName, anchor_a: StringName, anchor_b: StringName, side: float) -> void:
+	var position_a: Vector3 = bp.nodes[anchor_a]
+	var position_b: Vector3 = bp.nodes[anchor_b]
+	var tip_position := (position_a + position_b) * 0.5 + Vector3(0.0, -0.0, side * 1.0)
+
+	var tip_id := StringName("%s_tip" % id)
+	bp.add_node(tip_id, tip_position)
+
+	var material := BeamMaterial.new(
+		id,
+		7850.0,
+		0.035,
+		0.15,
+		Color.ORANGE
+	)
+
+	bp.add_beam(StringName("%s_a" % id), anchor_a, tip_id, material, false)
+	bp.add_beam(StringName("%s_b" % id), anchor_b, tip_id, material, false)

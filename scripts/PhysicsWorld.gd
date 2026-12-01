@@ -12,6 +12,8 @@ var hud: Label
 var chassis: RigidBody3D
 var wheels: Array[RigidBody3D] = []
 var beam_monitor: BeamMonitor
+var suspension_debug_lines: Array[Dictionary] = []
+var suspension_debug_material: StandardMaterial3D
 
 func _ready() -> void:
 	_setup_environment()
@@ -20,6 +22,8 @@ func _ready() -> void:
 
 	var blueprint := _create_test_vehicle()
 	vehicle = VehicleBuilder.build(self, blueprint)
+	_setup_suspension_debug()
+
 	chassis = vehicle["bodies"][BuggyChassis.FOLLOW_BEAM]
 	beam_monitor = BeamMonitor.new()
 	beam_monitor.name = "BeamMonitor"
@@ -117,12 +121,24 @@ func _setup_hud() -> void:
 	layer.add_child(hud)
 	add_child(layer)
 
-func _process(delta: float) -> void:
+
+func _physics_process(delta: float) -> void:
+	_update_suspension_debug()
 	if chassis == null or not is_instance_valid(chassis):
 		return
-	var target := chassis.global_position + Vector3(-6.0, 5.0, 5.0)
-	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
-	camera.look_at(chassis.global_position, Vector3.UP)
+
+	var target_position := chassis.global_position \
+		+ chassis.global_basis * Vector3(-2.0, 2.0, -4.0)
+
+	camera.global_position = camera.global_position.lerp(
+		target_position,
+		1.0 - exp(-20.0 * delta)
+	)
+
+	var look_target := chassis.global_position \
+	+ chassis.global_basis * Vector3(0.0 , 0.0, 0.0)
+
+	camera.look_at(look_target, Vector3.UP)
 
 	var unique_bodies: Dictionary = {}
 	for body in vehicle["bodies"].values():
@@ -136,3 +152,46 @@ func _process(delta: float) -> void:
 		beam_monitor.broken_count,
 		roundi(beam_monitor.worst_stress * 100.0)
 	]
+
+func _setup_suspension_debug() -> void:
+	suspension_debug_material = StandardMaterial3D.new()
+	suspension_debug_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	suspension_debug_material.albedo_color = Color.YELLOW
+	suspension_debug_material.no_depth_test = true
+
+	for joint in vehicle["joints"]:
+		if not joint.name.begins_with("suspension_"):
+			continue
+
+		var body_a := joint.get_node(joint.node_a) as RigidBody3D
+		var body_b := joint.get_node(joint.node_b) as RigidBody3D
+
+		var mesh := ImmediateMesh.new()
+		var line := MeshInstance3D.new()
+		line.mesh = mesh
+		line.material_override = suspension_debug_material
+		line.top_level = true
+		add_child(line)
+		line.global_transform = Transform3D.IDENTITY
+
+		suspension_debug_lines.append({
+			"mesh": mesh,
+			"body_a": body_a,
+			"body_b": body_b
+		})
+
+
+func _update_suspension_debug() -> void:
+	for debug in suspension_debug_lines:
+		var mesh: ImmediateMesh = debug["mesh"]
+		var body_a: RigidBody3D = debug["body_a"]
+		var body_b: RigidBody3D = debug["body_b"]
+
+		if not is_instance_valid(body_a) or not is_instance_valid(body_b):
+			continue
+
+		mesh.clear_surfaces()
+		mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+		mesh.surface_add_vertex(body_a.global_position)
+		mesh.surface_add_vertex(body_b.global_position)
+		mesh.surface_end()
