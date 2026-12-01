@@ -27,7 +27,7 @@ download and run the exe and it should do the rest in windows
 
 W / S to accelerate and reverse.
 
-A / D to steer.
+A / D to steer.(disabled for now)
 
 Space to brake the vehicle.
 
@@ -35,8 +35,13 @@ Space to brake the vehicle.
 
 ## Architecture Overview
 
-The current architecture is split into several conceptual layers:
+The current architecture is split into several conceptual layers with the following folder struct
+<img width="403" height="325" alt="image" src="https://github.com/user-attachments/assets/a88d8026-779d-4068-93be-258e323b62d4" />
 
+
+what it basically does is it creates boxes(currently useless), beams, joints as jolt physics objects of rigidbodies and hinge, pin type joints. jolt then calculates forces, collisions, movement, and joint constraints multiple times per physics tick, depending on the solver settings configured in Godot.
+
+to supplement it all this has support for Terrain Gen, Structural failure and Suspension
 
 ## The Physics
 
@@ -45,8 +50,8 @@ The project uses Godot's built-in physics architecture with Jolt as the physics 
 
 ##Future Stuff
 
-Ai to race against
-Live edit components
-draw your own tyres
-live edit stuff like stiffness and suspension -ness
-big maps and racecourses
+1. Ai to race against
+2. Live edit components
+3. draw your own tyres
+4. live edit stuff like stiffness and suspension -ness
+5. big maps and racecourses
