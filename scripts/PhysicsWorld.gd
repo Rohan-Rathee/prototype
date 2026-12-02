@@ -74,36 +74,178 @@ func _create_test_vehicle() -> VehicleBlueprint:
 	BuggyChassis.build(blueprint, spawn_position)
 
 	for mount in BuggyChassis.WHEEL_MOUNTS:
-		_add_wheel(blueprint, mount[0], mount[1], mount[2])
+		_add_wheel(
+			blueprint,
+			mount[0],
+			mount[1],
+			mount[2],
+			mount[3],
+			mount[4],
+			mount[5]
+		)
+
+	for mount in BuggyChassis.SHOCK_MOUNTS:
+		_add_suspension(
+			blueprint,
+			mount[0],
+			mount[1],
+			mount[2],
+			mount[3],
+			mount[4],
+			mount[5]
+		)
+
 	return blueprint
 
-func _add_wheel(blueprint: VehicleBlueprint, wheel_id: StringName, frame_node: StringName, frame_beam: StringName) -> void:
-	var mount_position: Vector3 = blueprint.nodes[frame_node]
-	var side := signf(mount_position.z - spawn_position.z)
-	var wheel_position := mount_position + Vector3(0.0, 0.0, side * 0.26)
 
-	var hub_id := StringName("hub_" + String(wheel_id))
-	var hub_material := BeamMaterial.new(&"hub", 7850.0, 0.035, 0.15, Color(0.45, 0.47, 0.5))
-	var hub := BeamModel.new(hub_id, frame_node, &"", mount_position, wheel_position, hub_material, false)
-	blueprint.add_body(hub)
-	blueprint.beams.append(hub)
+func _add_wheel(blueprint: VehicleBlueprint,wheel_id: StringName,lower_tip: StringName,upper_tip: StringName,inner_a: StringName,inner_b: StringName,frame_beam: StringName) -> void:
+	
+	var lower_position: Vector3 = blueprint.nodes[lower_tip]
+	var upper_position: Vector3 = blueprint.nodes[upper_tip]
 
-	var wheel_model := RigidBodyModel.new(wheel_id, 18.0, Transform3D(Basis.IDENTITY, wheel_position))
-	var cylinder_offset := Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO)
+	var upright_position := (lower_position + upper_position) * 0.5
+	var side := signf(lower_position.z - spawn_position.z)
+	
+	var wheel_position := lower_position + Vector3(0.0, 0.0, side * 0.26)
+
+
+	var upright_id := StringName("upright_" + String(wheel_id))
+	var upright_material := BeamMaterial.new(
+		&"upright", 7800.0, 0.045, 1.5, Color(0.35, 0.37, 0.4)
+	)
+
+	blueprint.add_beam(upright_id, lower_tip, upper_tip, upright_material, true)
+
+	var wheel_model := RigidBodyModel.new(
+	wheel_id, 15.0, Transform3D(Basis.IDENTITY, wheel_position) )
+	wheel_model.min_inertia = 1.0 
+
+	var cylinder_offset := Transform3D(
+		Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP),
+		Vector3.ZERO
+	)
 	wheel_model.add_cylinder(cylinder_offset, 0.43, 0.24, Color(0.055, 0.06, 0.065))
 	blueprint.add_body(wheel_model)
 
-	var suspension := SuspensionModel.new(StringName("suspension_" + String(wheel_id)), frame_beam, hub_id, mount_position)
-	suspension.travel_compression = 0.25
-	suspension.travel_droop = 0.18
-	suspension.spring_stiffness = 18000.0
-	suspension.spring_damping = 2200.0
-	suspension.lock_spin = true
-	blueprint.add_joint(suspension)
-
-	var hinge := JointModel.new(StringName("hinge_" + String(wheel_id)), hub_id, wheel_id, wheel_position, JointModel.JointType.HINGE)
+	var hinge := JointModel.new(
+		StringName("hinge_" + String(wheel_id)),
+		upright_id,
+		wheel_id,
+		wheel_position,
+		JointModel.JointType.HINGE
+	)
 	hinge.axis = Vector3.BACK
 	blueprint.add_joint(hinge)
+
+	var link_chassis_id := StringName("toe_inner_" + String(wheel_id))
+	var link_upright_id := StringName("toe_outer_" + String(wheel_id))
+	var link_id := StringName("toe_link_" + String(wheel_id))
+
+	var chassis_position: Vector3 = (
+		blueprint.nodes[inner_a] + blueprint.nodes[inner_b]
+	) * 0.5
+
+	blueprint.add_node(link_chassis_id, chassis_position)
+	blueprint.attach(link_chassis_id, frame_beam, true)
+	var link_position := upright_position + Vector3(0.30, 0.0, 0.0)
+
+	blueprint.add_node(link_upright_id, link_position)
+	blueprint.attach(link_upright_id, upright_id, true)
+
+	var link_material := BeamMaterial.new(
+		&"toe_link", 7850.0, 0.025, 1.5, Color(0.2, 0.75, 0.85)
+	)
+
+	blueprint.add_beam(
+		link_id,
+		link_chassis_id,
+		link_upright_id,
+		link_material,
+		true
+	)
+
+func _add_suspension(blueprint: VehicleBlueprint,wheel_id: StringName,top_node: StringName,top_body_id: StringName,lower_beam_id: StringName,lower_inner_node: StringName,lower_tip: StringName) -> void:
+	var top_position: Vector3 = blueprint.nodes[top_node]
+	var inner_position: Vector3 = blueprint.nodes[lower_inner_node]
+	var tip_position: Vector3 = blueprint.nodes[lower_tip]
+
+	var bottom_position := inner_position.lerp(tip_position, 0.72)
+
+	var shock_axis := (bottom_position - top_position).normalized()
+	var shock_midpoint := (top_position + bottom_position) * 0.5
+
+	var upper_id := StringName("shock_upper_" + String(wheel_id))
+	var lower_id := StringName("shock_lower_" + String(wheel_id))
+
+	_add_shock_segment(
+		blueprint,
+		upper_id,
+		top_position,
+		shock_midpoint,
+		0.055,
+		Color(0.55, 0.58, 0.62)
+	)
+
+	_add_shock_segment(
+		blueprint,
+		lower_id,
+		shock_midpoint,
+		bottom_position,
+		0.025,
+		Color(0.2, 0.75, 0.85)
+	)
+
+	var top_joint := JointModel.new(
+		StringName("shock_top_" + String(wheel_id)),
+		top_body_id,
+		upper_id,
+		top_position,
+		JointModel.JointType.BALL
+	)
+	blueprint.add_joint(top_joint)
+
+	var bottom_joint := JointModel.new(
+		StringName("shock_bottom_" + String(wheel_id)),
+		lower_beam_id,
+		lower_id,
+		bottom_position,
+		JointModel.JointType.BALL
+	)
+	blueprint.add_joint(bottom_joint)
+
+	var suspension := SuspensionModel.new(
+		StringName("suspension_" + String(wheel_id)),
+		upper_id,
+		lower_id,
+		shock_midpoint,
+		shock_axis
+	)
+
+	suspension.travel_compression = 0.25
+	suspension.travel_droop = 0.18
+	suspension.spring_stiffness = 10000.0
+	suspension.spring_damping = 2200.0
+
+	blueprint.add_joint(suspension)
+
+
+
+func _add_shock_segment(blueprint: VehicleBlueprint,body_id: StringName,start: Vector3,finish: Vector3,radius: float,color: Color) -> void:
+	var direction := (finish - start).normalized()
+	var length := start.distance_to(finish)
+	var midpoint := (start + finish) * 0.5
+
+	# Cylinder's local Y axis follows the shock direction.
+	var basis := Basis.looking_at(direction, Vector3.UP).rotated(Vector3.RIGHT, PI / 2.0)
+
+	var model := RigidBodyModel.new(
+		body_id,
+		1.0,
+		Transform3D(basis, midpoint)
+	)
+	model.add_cylinder(Transform3D.IDENTITY, radius, length, color)
+	blueprint.add_body(model)
+
 
 func _setup_camera() -> void:
 	camera = Camera3D.new()
@@ -128,7 +270,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var target_position := chassis.global_position \
-		+ chassis.global_basis * Vector3(-2.0, 2.0, -4.0)
+		+ chassis.global_basis * Vector3(-6.0 , 0.0, -1.0)
 
 	camera.global_position = camera.global_position.lerp(
 		target_position,
@@ -195,3 +337,4 @@ func _update_suspension_debug() -> void:
 		mesh.surface_add_vertex(body_a.global_position)
 		mesh.surface_add_vertex(body_b.global_position)
 		mesh.surface_end()
+	

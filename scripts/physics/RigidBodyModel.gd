@@ -2,7 +2,7 @@ class_name RigidBodyModel
 extends RefCounted
 
 var id: StringName
-var mass: float = 10.0
+var mass: float = 0.01
 var origin: Transform3D = Transform3D.IDENTITY
 var parts: Array[Dictionary] = []
 var min_inertia: float = 0.0   # >0 stops very light bodies going soft in joints

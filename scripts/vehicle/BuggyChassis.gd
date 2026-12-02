@@ -6,10 +6,17 @@ const RAIL_Y := -0.32
 const FOLLOW_BEAM := &"x_r2"          
 
 const WHEEL_MOUNTS := [
-	[&"wheel_fl", &"wishbone_bfl_tip", &"wishbone_tfl_tip"],
-	[&"wheel_fr", &"wishbone_bfr_tip", &"wishbone_tfr_tip"],
-	[&"wheel_rl", &"wishbone_brl_tip", &"wishbone_trl_tip"],
-	[&"wheel_rr", &"wishbone_brr_tip", &"wishbone_trr_tip"],
+	[&"wheel_fl", &"wishbone_bfl_tip", &"wishbone_tfl_tip", &"r1_l", &"r2_l", &"r1_r2_l"],
+	[&"wheel_fr", &"wishbone_bfr_tip", &"wishbone_tfr_tip", &"r1_r", &"r2_r", &"r1_r2_r"],
+	[&"wheel_rl", &"wishbone_brl_tip", &"wishbone_trl_tip", &"r3_l", &"r4_l", &"r3_r4_l"],
+	[&"wheel_rr", &"wishbone_brr_tip", &"wishbone_trr_tip", &"r3_r", &"r4_r", &"r3_r4_r"],
+]
+
+const SHOCK_MOUNTS := [
+	[&"wheel_fl", &"s_tfl_tip", &"r1_h1_l", &"wishbone_bfl_a", &"r1_l", &"wishbone_bfl_tip"],
+	[&"wheel_fr", &"s_tfr_tip", &"r1_h1_r", &"wishbone_bfr_a", &"r1_r", &"wishbone_bfr_tip"],
+	[&"wheel_rl", &"s_trl_tip", &"r4_t1_l", &"wishbone_brl_a", &"r3_l", &"wishbone_brl_tip"],
+	[&"wheel_rr", &"s_trr_tip", &"r4_t1_r", &"wishbone_brr_a", &"r3_r", &"wishbone_brr_tip"],
 ]
 
 static func build(bp: VehicleBlueprint, origin: Vector3) -> void:
@@ -83,13 +90,31 @@ static func build(bp: VehicleBlueprint, origin: Vector3) -> void:
 	_add_wishbone(bp, &"wishbone_trr", &"t1_r", &"m_r", 0.5)
 	_add_wishbone(bp, &"wishbone_trl", &"t1_l", &"m_l", -0.5)
 
-	bp.add_beam(&"wishbone_fr", &"wishbone_bfr_tip", &"wishbone_tfr_tip", frame, false)
-	bp.add_beam(&"wishbone_fl", &"wishbone_bfl_tip", &"wishbone_tfl_tip", frame, false)
-	bp.add_beam(&"wishbone_rr", &"wishbone_brr_tip", &"wishbone_trr_tip", frame, false)
-	bp.add_beam(&"wishbone_rl", &"wishbone_brl_tip", &"wishbone_trl_tip", frame, false)
+	_add_suspension_support(bp, &"s_tfr", &"h1_r", &"h2_r", 0.5)
+	_add_suspension_support(bp, &"s_tfl", &"h1_l", &"h2_l", 0.5)
+	_add_suspension_support(bp, &"s_trr", &"t1_r", &"m_r", 0.5)
+	_add_suspension_support(bp, &"s_trl", &"t1_l", &"m_l", 0.5)
+
+	_link(bp, &"s_tf_x", &"s_tfr_tip", &"s_tfl_tip", body)
+	_link(bp, &"s_tr_y", &"s_trr_tip", &"s_trl_tip", body)
+
+	_link(bp, &"s_tf_xx", &"s_tfr_tip", &"h1_l", body)
+	_link(bp, &"s_tf_xy", &"s_tfl_tip", &"h1_r", body)
+	_link(bp, &"s_tf_xxx", &"s_tfr_tip", &"h2_l", body)
+	_link(bp, &"s_tf_xxy", &"s_tfl_tip", &"h2_r", body)
+
+	_link(bp, &"s_tr_xx", &"s_trr_tip", &"m_l", body)
+	_link(bp, &"s_tr_xy", &"s_trl_tip", &"m_r", body)
+	_link(bp, &"s_tr_xxx", &"s_trr_tip", &"t1_l", body)
+	_link(bp, &"s_tr_xxy", &"s_trl_tip", &"t1_r", body)
+
+
+
+	
+
 
 static func _mat(id: StringName, radius: float, color: Color) -> BeamMaterial:
-	return BeamMaterial.new(id, 2700.0, radius, 0.05, color)
+	return BeamMaterial.new(id, 7800.0, radius, 1.5, color)
 
 static func _node(bp: VehicleBlueprint, origin: Vector3, id: StringName, x: float, y: float, z: float) -> void:
 	bp.add_node(id, origin + Vector3(x, y, z))
@@ -111,16 +136,35 @@ static func _link(bp: VehicleBlueprint, id: StringName, a: StringName, b: String
 static func _add_wishbone(bp: VehicleBlueprint, id: StringName, anchor_a: StringName, anchor_b: StringName, side: float) -> void:
 	var position_a: Vector3 = bp.nodes[anchor_a]
 	var position_b: Vector3 = bp.nodes[anchor_b]
-	var tip_position := (position_a + position_b) * 0.5 + Vector3(0.0, -0.0, side * 1.0)
+	var tip_position := (position_a + position_b) * 0.5 + Vector3(0.0, -0.05, side * 1.0)
 
 	var tip_id := StringName("%s_tip" % id)
 	bp.add_node(tip_id, tip_position)
 
 	var material := BeamMaterial.new(
 		id,
-		7850.0,
+		7800.0,
 		0.035,
-		0.15,
+		1.5,
+		Color.ORANGE
+	)
+
+	bp.add_beam(StringName("%s_a" % id), anchor_a, tip_id, material, false)
+	bp.add_beam(StringName("%s_b" % id), anchor_b, tip_id, material, false)
+
+static func _add_suspension_support(bp: VehicleBlueprint, id: StringName, anchor_a: StringName, anchor_b: StringName, side: float) -> void:
+	var position_a: Vector3 = bp.nodes[anchor_a]
+	var position_b: Vector3 = bp.nodes[anchor_b]
+	var tip_position := (position_a + position_b) * 0.5 + Vector3(0.0, side * 1.0, 0.0) 
+
+	var tip_id := StringName("%s_tip" % id)
+	bp.add_node(tip_id, tip_position)
+
+	var material := BeamMaterial.new(
+		id,
+		7800.0,
+		0.035,
+		1.5,
 		Color.ORANGE
 	)
 

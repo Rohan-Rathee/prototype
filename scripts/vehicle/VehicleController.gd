@@ -1,7 +1,7 @@
 class_name VehicleController
 extends Node
 
-@export var drive_torque: float = 450.0
+@export var drive_torque: float = 45000.0
 @export var brake_torque: float = 1400.0
 @export var wheel_radius: float = 0.43
 @export var max_steering_angle: float = 0.35
